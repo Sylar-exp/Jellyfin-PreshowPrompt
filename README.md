@@ -4,7 +4,7 @@ A Jellyfin Server and Web 12.4.0 plugin for custom playback prompts. Each movie 
 
 ## Install through the Jellyfin catalog
 
-Add **Pre-Show Prompt** in **Dashboard → Plugins → Repositories** using this URL after the first GitHub release.
+Add **Pre-Show Prompt** in **Dashboard → Plugins → Repositories** using this URL.
 
 ```text
 https://raw.githubusercontent.com/Sylar-exp/Jellyfin-PreshowPrompt/main/manifest.json
