@@ -1,0 +1,277 @@
+# Install at .github/workflows/release.yml in Sylar-exp/Jellyfin-PreshowPrompt.
+# The published release ZIP is immutable: a rerun reuses it, never overwrites it.
+name: Build and publish Jellyfin plugin
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing version tag to publish or retry, e.g. v1.3.0.0'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+# Serialize manifest updates. Publish one new tag at a time.
+concurrency:
+  group: pre-show-prompt-release
+  cancel-in-progress: false
+
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+  PROJECT: Jellyfin.Plugin.PreShowPrompt.csproj
+  MANIFEST_BRANCH: main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      commit: ${{ steps.version.outputs.commit }}
+    steps:
+      - name: Validate tag format
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Use a four-part tag, for example v1.3.0.0"
+            exit 1
+          fi
+
+      - name: Check out exact tagged source
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install .NET 10 SDK
+        uses: actions/setup-dotnet@v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Install Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Install Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Validate source versions
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import os, pathlib, re, xml.etree.ElementTree as ET
+          tag = os.environ["RELEASE_TAG"]
+          version = tag[1:]
+          short = ".".join(version.split(".")[:3])
+          root = ET.parse(os.environ["PROJECT"])
+          for field in ("AssemblyVersion", "FileVersion"):
+              actual = root.findtext(".//" + field)
+              if actual != version:
+                  raise SystemExit(f"{field}={actual!r}; expected {version!r}")
+          actual = root.findtext(".//Version")
+          if actual not in (short, version):
+              raise SystemExit(f"Version={actual!r}; expected {short!r} or {version!r}")
+          web = pathlib.Path("Web/prompt.js").read_text()
+          if not re.search(r"version:\s*['\"]" + re.escape(short) + r"['\"]", web):
+              raise SystemExit(f"Set the client JS version to {short}")
+          if pathlib.Path("RELEASE_NOTES.md").read_text().splitlines()[0] != "## " + version:
+              raise SystemExit("Set the RELEASE_NOTES.md heading to ## " + version)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write(f"version={version}\n")
+          PY
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore and build Release
+        shell: bash
+        run: dotnet build "$PROJECT" --configuration Release --nologo
+
+      - name: Run client and packaging tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --check Web/prompt.js
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps chromium
+          python tests/test_prompt.py
+          python tests/test_editor.py
+          python -m unittest discover -s tests -p 'test_package.py' -v
+
+      - name: Generate compiled plugin ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/package.py --owner "$GITHUB_REPOSITORY_OWNER" --output dist
+          test -s "dist/PreShowPrompt-${RELEASE_TAG#v}.zip"
+
+      # This artifact is only a short-lived handoff between these two jobs.
+      # Jellyfin uses the permanent GitHub Release asset, not this artifact.
+      - name: Pass binary to publishing job
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: compiled-plugin
+          path: dist/PreShowPrompt-${{ steps.version.outputs.version }}.zip
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+      BUILD_COMMIT: ${{ needs.build.outputs.commit }}
+    steps:
+      - name: Check out tagged release tools
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Ensure tag has not moved
+        shell: bash
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor HEAD "origin/$MANIFEST_BRANCH" || {
+            echo "::error::The release commit must be on $MANIFEST_BRANCH."
+            exit 1
+          }
+          test "$(git rev-parse HEAD)" = "$BUILD_COMMIT" || {
+            echo "::error::The tag changed since the build; stop rather than publish mismatched source."
+            exit 1
+          }
+
+      - name: Install Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Download compiled plugin
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: compiled-plugin
+          path: dist
+
+      - name: Validate, publish and merge repository manifest
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          asset="PreShowPrompt-$VERSION.zip"
+          built="$(pwd)/dist/$asset"
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG/$asset"
+          test -s "$built"
+
+          # Always read current manifest from main, not the old tagged source.
+          # The contents API's SHA guards against silently overwriting a concurrent edit.
+          gh api --method GET "repos/$GITHUB_REPOSITORY/contents/manifest.json" \
+            -f ref="$MANIFEST_BRANCH" > "$work/current.json"
+          python - "$work" <<'PY'
+          import base64, json, pathlib, sys
+          root = pathlib.Path(sys.argv[1])
+          response = json.loads((root / "current.json").read_text())
+          if response.get("type") != "file" or response.get("encoding") != "base64":
+              raise SystemExit("Expected an existing JSON manifest file")
+          (root / "history.json").write_bytes(base64.b64decode(response["content"]))
+          PY
+
+          # An already-published asset is the authoritative archive.
+          # Re-runs never replace an asset (even if this build produced different bytes).
+          publish_action=create
+          candidate="$built"
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+                --json isDraft,isPrerelease,assets > "$work/release.json"; then
+            if ! jq -e '.isDraft == false and .isPrerelease == false' "$work/release.json" >/dev/null; then
+              echo "::error::Release exists but is a draft/prerelease; publish it manually first."
+              exit 1
+            fi
+            if jq -e --arg name "$asset" 'any(.assets[]; .name == $name)' "$work/release.json" >/dev/null; then
+              mkdir "$work/existing"
+              gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+                --pattern "$asset" --dir "$work/existing"
+              candidate="$work/existing/$asset"
+              publish_action=reuse
+            else
+              publish_action=upload
+            fi
+          fi
+
+          # Check version, ABI, GUID, checksum and history BEFORE creating/uploading
+          # anything. A conflicting same-version checksum or URL is refused.
+          python tools/package.py --existing-zip "$candidate" \
+            --source-url "$url" --owner "$GITHUB_REPOSITORY_OWNER" \
+            --manifest-history "$work/history.json" --output "$work/catalog"
+
+          # Use the same release notes in GitHub Releases and Jellyfin's catalog.
+          jq -er --arg version "$VERSION" '.[] | select(.guid == "49dcc85c-da58-4aba-abdd-4349b7896074") | .versions[] | select(.version == $version) | .changelog' "$work/catalog/manifest.json" > "$work/release-notes.md"
+
+          case "$publish_action" in
+            create)
+              gh release create "$RELEASE_TAG" "$built" --repo "$GITHUB_REPOSITORY" \
+                --verify-tag --title "Pre-Show Prompt $VERSION" --notes-file "$work/release-notes.md"
+              ;;
+            upload)
+              # No --clobber: fail if another process already uploaded the filename.
+              gh release upload "$RELEASE_TAG" "$built" --repo "$GITHUB_REPOSITORY"
+              ;;
+            reuse)
+              echo "Existing release asset retained."
+              ;;
+          esac
+
+          # Verify actual downloadable bytes before advertising them to Jellyfin.
+          mkdir "$work/verified"
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --pattern "$asset" --dir "$work/verified"
+          cmp "$candidate" "$work/verified/$asset" || {
+            echo "::error::Published asset does not match validated ZIP."
+            exit 1
+          }
+
+          # Skip unchanged catalog (even if line endings/whitespace differ).
+          python - "$work" "$MANIFEST_BRANCH" "$RELEASE_TAG" <<'PY'
+          import base64, json, pathlib, sys
+          root = pathlib.Path(sys.argv[1])
+          branch, tag = sys.argv[2:]
+          old = json.loads((root / "history.json").read_text(encoding="utf-8-sig"))
+          new_path = root / "catalog" / "manifest.json"
+          new = json.loads(new_path.read_text(encoding="utf-8"))
+          if old == new:
+              print("Manifest already current; no commit needed.")
+          else:
+              current = json.loads((root / "current.json").read_text())
+              payload = {
+                  "message": f"Update Jellyfin manifest for {tag}",
+                  "branch": branch,
+                  "sha": current["sha"],
+                  "content": base64.b64encode(new_path.read_bytes()).decode("ascii"),
+              }
+              (root / "update.json").write_text(json.dumps(payload))
+          PY
+          if [[ -f "$work/update.json" ]]; then
+            gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/manifest.json" \
+              --input "$work/update.json" --jq '.commit.html_url'
+          fi
+          echo "Release URL: $url"
+          echo "Jellyfin repository: https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$MANIFEST_BRANCH/manifest.json"
+          echo "### Pre-Show Prompt $VERSION" >> "$GITHUB_STEP_SUMMARY"
+          echo "[Release ZIP]($url)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Jellyfin repository URL" >> "$GITHUB_STEP_SUMMARY"
+          echo "\`https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$MANIFEST_BRANCH/manifest.json\`" >> "$GITHUB_STEP_SUMMARY"

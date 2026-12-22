@@ -1,0 +1,633 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Pre-Show Prompt</title></head>
+<body>
+<div id="PreShowPromptPage" data-role="page" class="page type-interior">
+  <style>
+    #psp-app {max-width:760px;padding-bottom:6em;--edge:#8899aa5e;--accent:#36bddf;--fill:#879aae12;overflow-wrap:anywhere}
+    #psp-app [hidden]{display:none!important}
+    #psp-app *{box-sizing:border-box}
+    #psp-app h2,#psp-app h3,#psp-app p{margin:0 0 .65em;line-height:1.4}
+    #psp-app h3{font-weight:600}
+    #psp-app fieldset{padding:0;border:none;margin:0;min-width:0}
+    #psp-app .psp-muted{font-size:.91em;line-height:1.5;opacity:.84}
+    #psp-app .psp-row{display:flex;gap:.7em;align-items:center;flex-wrap:wrap}
+    #psp-app .psp-grow{flex:1 1 14em;min-width:0}
+    #psp-app .psp-card{border:1px solid var(--edge);border-radius:12px;padding:clamp(12px,3vw,20px);background:var(--fill);margin:1em 0}
+    #psp-app button{font:inherit;font-size:.94em;line-height:1.3;cursor:pointer;padding:.68em 1em;min-height:44px;border-radius:7px;color:inherit;background:#849bae20;border:1px solid var(--edge)}
+    #psp-app button:enabled:hover{filter:brightness(1.17);border-color:var(--accent)}
+    #psp-app :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+    #psp-app button:disabled{opacity:.45;cursor:default}
+    #psp-app button.psp-primary{background:#087998;color:white;border-color:transparent;font-weight:600}
+    #psp-app button.psp-danger{color:#f68886;border-color:#d2757245;background:transparent}
+    #psp-app .psp-tabs{display:flex;overflow-x:auto;border-bottom:1px solid var(--edge);gap:.55em;margin:0 0 1.4em;padding-top:3px}
+    #psp-app .psp-tabs button{background:transparent;border:none;border-radius:0;border-bottom:3px solid transparent;font-weight:600;padding:.85em .55em;white-space:nowrap;max-width:76%;overflow:hidden;text-overflow:ellipsis;flex:none}
+    #psp-app .psp-tabs button[aria-selected=true]{color:var(--accent);border-color:var(--accent)}
+    #psp-app .psp-entry{border:1px solid #8998a6a8;background:#8393ab0c;border-radius:6px;padding:.62em;min-height:44px;font:inherit;font-size:1em;line-height:1.4;width:100%;max-width:100%;min-width:0;color:inherit;display:block;margin:.38em 0 .88em}
+    #psp-app select.psp-entry{background:#20262c;color:#f2f6fa;color-scheme:dark}
+    #psp-app textarea{resize:vertical}
+    #psp-app label{display:block}
+    #psp-app .psp-check{display:flex;align-items:center;gap:.55em;min-height:44px;cursor:pointer}
+    #psp-app input[type=checkbox]{width:19px;height:19px;accent-color:#087998;flex:none}
+    #psp-app .psp-item{padding:.85em 0;border-top:1px solid var(--edge)}
+    #psp-app .psp-item strong{display:block;margin-bottom:.25em}
+    #psp-app .psp-item .psp-grow{flex-basis:10em}
+    #psp-app .psp-state{font-size:.91em;line-height:1.4;opacity:.86;margin:.62em 0}
+    #psp-app .psp-state:empty{margin:0}
+    #psp-app .psp-alert{color:#e7a04a}
+    #psp-app details{margin-bottom:1em}
+    #psp-app summary{cursor:pointer;padding:.6em 0}
+    #psp-app .psp-times button{min-height:40px;padding:.5em .8em}
+    #psp-app .psp-movie-title{font-size:1.22em;padding-right:.45em}
+    #psp-app .psp-search{display:flex;gap:.6em;align-items:center;flex-wrap:wrap}
+    #psp-app .psp-search select{flex:1 1 180px;margin:0}
+    #psp-app .psp-search button{flex:1 0 auto}
+    #psp-app .psp-subtitle{letter-spacing:.08em;text-transform:uppercase;font-size:.77em;font-weight:600;opacity:.8;margin-bottom:.32em}
+    @media(max-width:550px){#psp-app .psp-grow{flex-basis:100%} #psp-app .psp-row{gap:.5em} #psp-app .psp-item button{padding:.65em}}
+  </style>
+  <div data-role="content"><div class="content-primary" id="psp-app">
+    <h2>Pre-Show Prompt</h2>
+    <div class="psp-card" style="margin:.45em 0 .7em;padding:.55em 1em">
+      <div class="psp-row">
+        <label class="psp-check"><input type="checkbox" id="psp-Enabled" disabled><strong>Enable playback prompts</strong></label>
+        <span id="psp-masterStatus" role="status" class="psp-muted">Saves immediately</span>
+      </div>
+      <p id="psp-summary" class="psp-muted"></p>
+    </div>
+    <div id="psp-tabs" role="tablist" aria-label="Manage prompts" class="psp-tabs"></div>
+    <div id="psp-status" role="status" class="psp-state"></div>
+    <fieldset id="psp-panels" disabled>
+      <section id="psp-movies" role="tabpanel">
+        <div class="psp-card">
+          <h3>Add a movie</h3>
+          <label for="psp-query">Search your library</label>
+          <input id="psp-query" class="psp-entry" type="search" autocomplete="off" placeholder="Type a title">
+          <div class="psp-search">
+            <select id="psp-results" aria-label="Search results" class="psp-entry"></select>
+            <button id="psp-add" type="button" class="psp-primary" disabled>Add &amp; edit</button>
+          </div>
+          <div class="psp-state" role="status" id="psp-searchHint"></div>
+          <div class="psp-muted">Opens an editor on this page. Save the movie to activate its prompt.</div>
+        </div>
+        <div class="psp-row">
+          <h3 style="flex:1;margin:0">Your movies <span id="psp-count"></span></h3>
+          <button type="button" id="psp-reload">Refresh</button>
+        </div>
+        <div id="psp-listStatus" class="psp-state" role="status"></div>
+        <div id="psp-selected"></div>
+      </section>
+      <section id="psp-defaults" role="tabpanel" hidden>
+        <form id="psp-form">
+          <h3>Optional default prompt</h3>
+          <p class="psp-muted">Use this to show one message across several titles. Custom movie prompts always take priority, even outside the scope you choose here.</p>
+          <label class="psp-check"><input type="checkbox" id="psp-DefaultEnabled"> Show a default prompt</label>
+          <p class="psp-muted" id="psp-offHint">Leave this off for individual movie prompts only. Any saved default wording is kept.</p>
+          <fieldset id="psp-defaultFields" disabled hidden>
+            <div class="psp-card">
+              <label>Show the default prompt for
+                <select id="psp-Scope" class="psp-entry">
+                  <option value="SelectedMovies">Selected movies only</option>
+                  <option value="MoviesAndEpisodes">Movies and episodes</option>
+                  <option value="Movies">Movies only</option>
+                  <option value="Episodes">Episodes only</option>
+                  <option value="AllVideos">All videos</option>
+                </select>
+              </label>
+              <p id="psp-scopeHint" class="psp-muted"></p>
+              <h3>Default wording</h3>
+              <p class="psp-muted">Only the message is required. Leave the heading or button labels blank to use the suggestions shown.</p>
+              <div id="psp-inputs"></div>
+            </div>
+          </fieldset>
+          <div class="psp-row">
+            <button type="submit" class="psp-primary">Save settings</button>
+            <button type="button" id="psp-preview">Preview default</button>
+            <button type="button" id="psp-clear" class="psp-danger">Clear default</button>
+          </div>
+          <div role="status" class="psp-state" id="psp-defaultStatus"></div>
+        </form>
+      </section>
+    </fieldset>
+  </div></div>
+  <script>
+  (function () {
+    'use strict';
+    const page = document.getElementById('PreShowPromptPage');
+    if (!page || page.dataset.pspReady) return;
+    page.dataset.pspReady = '1';
+    const id = '49dcc85c-da58-4aba-abdd-4349b7896074';
+    const el = name => page.querySelector('#psp-' + name);
+    const tabs = el('tabs'), panels = el('panels');
+    const editors = new Map();
+    const fields = [
+        ['Heading','Heading',120], ['Message','Prompt text',1200],
+        ['YesLabel','Play button',50], ['NoLabel','Cancel button',50],
+        ['YesResponse','Message after Play (optional)',240], ['NoResponse','Message after Cancel (optional)',240]
+    ];
+    const lower = key => key[0].toLowerCase() + key.slice(1);
+    const norm = value => String(value || '').replace(/-/g,'').toLowerCase();
+    const make = (tag, cls, text) => {
+        const n = document.createElement(tag);
+        if (cls) n.className = cls;
+        if (text != null) n.textContent = text;
+        return n;
+    };
+    function btn(label, fn, cls) {
+        const b = make('button',cls,label);
+        b.type = 'button';
+        b.onclick = fn;
+        return b;
+    }
+    let saved, client, account, token, loading = false, selected = [], matches = [], searchTimer;
+    let searchSeq = 0, listSeq = 0, session = 0;
+    const same = () => client && client === window.ApiClient && client.getCurrentUserId() === account &&
+        client.accessToken() === token;
+    const title = m => (m.title || 'Unavailable movie') + (m.year ? ' (' + m.year + ')' : '');
+    const label = (m, rows) => title(m) + ((!m.title || rows.some(x => x.id !== m.id && title(x) === title(m)))
+        ? ' · ' + m.id.slice(0,8) : '');
+    const localTime = seconds => new Date(seconds * 1000).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});
+    function dateInput(seconds) {
+        if (!seconds) return '';
+        const dt = new Date(seconds * 1000);
+        return new Date(dt.getTime() - dt.getTimezoneOffset() * 60000).toISOString().slice(0,16);
+    }
+    const suggestions = {Heading:'Ready to watch?',YesLabel:'Yes, play',NoLabel:'No, go back'};
+    const scopes = {
+        SelectedMovies:'Selected movies using the default wording.',
+        MoviesAndEpisodes:'Movies and episodes without their own prompts.',
+        Movies:'Movies without their own prompts.',
+        Episodes:'Episodes only. Movies with custom prompts still show them.',
+        AllVideos:'All videos without their own prompts.'
+    };
+    function activeDefault() {
+        return saved?.DefaultEnabled && !!saved.Message?.trim();
+    }
+    function defaultForMovies() {
+        return activeDefault() && saved.Scope !== 'Episodes';
+    }
+    function withSuggestions(input) {
+        const data = {...input};
+        for (const [key,value] of Object.entries(suggestions)) if (!data[key]?.trim()) data[key] = value;
+        return data;
+    }
+    function movieStatus(m) {
+        const mode = m.useDefault ? 'Default wording' : 'Custom prompt';
+        if (!m.enabled) return 'Paused · ' + mode;
+        if (m.expired) return 'Expired ' + localTime(m.expiresAt) + ' · ' + mode;
+        if (m.useDefault && !defaultForMovies()) return 'No active prompt · Edit to add custom wording';
+        return mode + (m.expiresAt ? ' · Expires ' + localTime(m.expiresAt) : ' · No expiration');
+    }
+    function summary() {
+        el('summary').textContent = !saved.Enabled ? 'All playback prompts are paused.' :
+            !activeDefault() ? 'Only movies with their own active prompts will ask before playback.' :
+            'Custom movie prompts are on. Default scope — ' + scopes[saved.Scope];
+        for (const editor of editors.values()) editor.update?.();
+    }
+    function activate(tab) {
+        for (const button of tabs.children) {
+            const on = tab === button;
+            button.setAttribute('aria-selected', String(on));
+            button.tabIndex = on ? 0 : -1;
+            page.querySelector('#' + button.getAttribute('aria-controls')).hidden = !on;
+        }
+        tabs.scrollLeft = Math.max(0, tab.offsetLeft - tabs.firstElementChild.offsetLeft - 12);
+        if (tab === moviesTab && saved && same()) refreshList();
+    }
+    function makeTab(name, panel) {
+        const tab = btn(name, () => activate(tab));
+        tab.id = panel.id + '-tab';
+        tab.setAttribute('role','tab');
+        tab.setAttribute('aria-controls',panel.id);
+        panel.setAttribute('aria-labelledby',tab.id);
+        tab.title = name;
+        tabs.append(tab);
+        return tab;
+    }
+    const moviesTab = makeTab('Movies',el('movies'));
+    const defaultTab = makeTab('Defaults',el('defaults'));
+    tabs.onkeydown = e => {
+        if (!['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return;
+        e.preventDefault();
+        const all = Array.from(tabs.children);
+        const pos = all.indexOf(e.target);
+        const index = e.key === 'Home' ? 0 : e.key === 'End' ? all.length-1 :
+            (pos + (e.key === 'ArrowRight' ? 1 : -1) + all.length) % all.length;
+        activate(all[index]);
+        all[index].focus();
+    };
+    activate(moviesTab);
+
+    async function request(path='', body, endpoint='Movies') {
+        if (!same()) throw new Error('Account changed. Reopen the editor.');
+        const epoch = session;
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(),15000);
+        try {
+            const response = await fetch(client.getUrl('PreShowPrompt/Admin/' + endpoint + path), {
+                method: body ? 'PUT' : 'GET', cache:'no-store', signal:controller.signal,
+                headers: { Authorization:'MediaBrowser Token="' + encodeURIComponent(token) + '"',
+                    ...(body ? {'Content-Type':'application/json'} : {}) },
+                ...(body ? {body:JSON.stringify(body)} : {})
+            });
+            if (response.status === 400 && endpoint === 'Default') throw new Error('Check the default scope and message.');
+            if (response.status === 409) throw new Error('This movie changed elsewhere. Copy any edits, then close and reopen its tab.');
+            if (response.status === 404) throw new Error('This movie is unavailable. Refresh the list.');
+            if (!response.ok) throw new Error('Could not complete the request. Check your access and the server log.');
+            const data = await response.json();
+            if (!same() || epoch !== session) throw new Error('Account changed. Reopen the editor.');
+            return data;
+        } finally { clearTimeout(timer); }
+    }
+    function wording(container, prefix) {
+        const refs = {};
+        let target = container;
+        for (const [key, caption, max] of fields) {
+            if (key === 'YesLabel' || key === 'YesResponse') {
+                target = make('div','psp-row');
+                if (key === 'YesResponse') {
+                    const advanced = make('details');
+                    advanced.append(make('summary',null,'Optional follow-up messages'),target);
+                    container.append(advanced);
+                } else container.append(target);
+            }
+            const wrap = make('label','psp-grow',caption);
+            const field = make(key === 'Message' ? 'textarea' : 'input','psp-entry');
+            if (key === 'Message') field.rows = 3;
+            field.id = 'psp-' + prefix + key;
+            field.maxLength = max;
+            field.required = prefix ? !key.endsWith('Response') : key === 'Message';
+            if (!prefix) field.placeholder = suggestions[key] || (key === 'Message' ? 'Enter the default message' : '');
+            field.oninput = () => field.setCustomValidity('');
+            wrap.append(field);
+            target.append(wrap);
+            refs[key] = field;
+            if (key === 'Message') container.append(make('p','psp-muted',
+                prefix ? 'Placeholders include {title} and {year}.' : 'Use {title}, {year}, {series} or {episode}.'));
+        }
+        return {
+            refs,
+            fill(data) {
+                for (const [key] of fields) refs[key].value = data[key] ?? data[lower(key)] ?? '';
+            },
+            read(validate=true) {
+                const out = {};
+                for (const [key] of fields) {
+                    const field = refs[key];
+                    out[key] = field.value.trim();
+                    if (validate && field.required && !out[key]) {
+                        field.setCustomValidity('Enter some text.');
+                        field.reportValidity();
+                        return null;
+                    }
+                }
+                return out;
+            }
+        };
+    }
+    const defaultWords = wording(el('inputs'),'');
+    async function preview(data, movie, out) {
+        if (!data) return;
+        if (!window.PreShowPrompt?.registered) {
+            out.textContent = 'Refresh Jellyfin Web from this server to load the preview.';
+            return;
+        }
+        try {
+            const answer = await window.PreShowPrompt.preview(data, movie ?
+                {Name:movie.title, Type:'Movie', ProductionYear:movie.year} :
+                {Name:'The First Crossing', SeriesName:'Northbound',Type:'Episode',ParentIndexNumber:1,IndexNumber:2,ProductionYear:2026});
+            out.textContent = answer === 'yes' ? 'Preview would continue playback.' : 'Preview would cancel playback.';
+        } catch { out.textContent = 'Could not display the preview.'; }
+    }
+    function defaultControls() {
+        const on = el('DefaultEnabled').checked;
+        el('defaultFields').hidden = el('defaultFields').disabled = !on;
+        el('offHint').hidden = on;
+        el('preview').hidden = !on;
+        el('scopeHint').textContent = scopes[el('Scope').value];
+        el('clear').hidden = !on && !fields.some(([key]) => defaultWords.refs[key].value);
+    }
+    el('Enabled').onchange = async () => {
+        const box = el('Enabled');
+        const out = el('masterStatus');
+        box.disabled = true;
+        out.textContent = 'Saving…';
+        try {
+            const reply = await request('',{enabled:box.checked},'Enabled');
+            if (reply.enabled !== box.checked) throw new Error();
+            saved.Enabled = box.checked;
+            summary();
+            out.textContent = 'Saved';
+        } catch {
+            box.checked = saved.Enabled;
+            out.textContent = 'Could not confirm the change. Reload to verify.';
+        } finally { box.disabled = false; }
+    };
+    el('DefaultEnabled').onchange = defaultControls;
+    el('Scope').onchange = defaultControls;
+    el('form').oninput = () => { el('defaultStatus').textContent = 'Unsaved default settings.'; };
+    el('clear').onclick = () => {
+        defaultWords.fill({});
+        for (const input of Object.values(defaultWords.refs)) input.setCustomValidity('');
+        el('DefaultEnabled').checked = false;
+        defaultControls();
+        el('defaultStatus').textContent = 'Save settings to clear the default. Custom movies will be kept.';
+    };
+    el('preview').onclick = () => {
+        const data = defaultWords.read();
+        if (data) preview(withSuggestions(data), el('Scope').value === 'Episodes' ? null :
+            {title:'The First Crossing',year:2026},el('defaultStatus'));
+    };
+    el('form').onsubmit = async e => {
+        e.preventDefault();
+        const on = el('DefaultEnabled').checked;
+        const words = defaultWords.read(on);
+        if (!words || !same() || loading) return;
+        const out = el('defaultStatus');
+        const payload = {defaultEnabled:on,scope:el('Scope').value};
+        for (const [key] of fields) payload[lower(key)] = words[key];
+        panels.disabled = true;
+        try {
+            await request('',payload,'Default');
+            Object.assign(saved,words,{Scope:payload.scope,DefaultEnabled:on});
+            defaultControls();
+            summary();
+            out.textContent = on ? 'Settings saved. Custom movie prompts take priority.' :
+                'Settings saved. The default is off. Custom movie prompts are unchanged.';
+            await refreshList();
+        } catch (error) { out.textContent = error.message; }
+        finally { panels.disabled = false; }
+    };
+    function closeEditor(editor, force=false) {
+        if (editor.busy || (!force && editor.dirty && !window.confirm('Discard unsaved edits for ' + title(editor.movie) + '?'))) return;
+        editor.panel.remove();
+        editor.tab.remove();
+        editors.delete(editor.movie.id);
+        if (!force) activate(moviesTab);
+    }
+
+    function movieEditor(movie) {
+        const mid = movie.id;
+        const panel = make('section');
+        panel.setAttribute('role','tabpanel');
+        panel.id = 'psp-film-' + mid;
+        panel.hidden = true;
+        panel.innerHTML = `
+          <form>
+            <div class="psp-row">
+              <div class="psp-grow"><div class="psp-subtitle">Movie prompt</div><strong class="psp-movie-title"></strong></div>
+              <button type="button" data-act="close">Close tab</button>
+            </div>
+            <div class="psp-state" data-act="state"></div>
+            <label class="psp-check"><input type="checkbox" name="enabled"> Enable for this movie</label>
+            <div class="psp-card">
+              <label class="psp-check"><input type="checkbox" name="shared"> Use the default wording and buttons</label>
+              <div data-act="inherited" class="psp-muted"></div>
+              <fieldset data-act="fields">
+                <div class="psp-row" style="margin:.4em 0 .9em">
+                  <button type="button" data-act="credits">Use post-credits reminder</button>
+                </div>
+                <div data-act="words"></div>
+              </fieldset>
+            </div>
+            <div class="psp-card">
+              <label>Stop showing this prompt at
+                <input class="psp-entry" name="expiry" type="datetime-local" min="1970-01-01T00:01" max="9999-12-31T23:59">
+              </label>
+              <div class="psp-row psp-times">
+                <button type="button" data-days="7">In 7 days</button>
+                <button type="button" data-days="30">In 30 days</button>
+                <button type="button" data-days="0">No expiration</button>
+              </div>
+              <div class="psp-state" data-act="zone"></div>
+            </div>
+            <div class="psp-row">
+              <button type="submit" class="psp-primary">Save movie</button>
+              <button type="button" data-act="preview">Preview</button>
+              <button type="button" data-act="back">Back to movies</button>
+            </div>
+            <div role="status" class="psp-state" data-act="status"></div>
+          </form>`;
+        panels.append(panel);
+        const name = label(movie, [...selected,...matches]);
+        const tab = makeTab(name, panel);
+        const editor = {panel,tab,movie,busy:false,dirty:false};
+        editors.set(mid,editor);
+        const act = key => panel.querySelector('[data-act="' + key + '"]');
+        const form = panel.querySelector('form');
+        const {enabled,shared,expiry} = form.elements;
+        const words = wording(act('words'),mid + '-');
+        const out = act('status');
+        panel.querySelector('strong').textContent = name;
+        // Start independent drafts with usable controls even when every shared field is empty.
+        const draft = defaultForMovies() ? withSuggestions(saved) : {...suggestions, Message:''};
+        words.fill(movie.prompt?.heading ? movie.prompt : draft);
+        enabled.checked = movie.enabled;
+        shared.checked = !!movie.prompt?.useDefault;
+        expiry.value = dateInput(movie.expiresAt);
+        const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'local time';
+        function update() {
+            act('fields').hidden = act('fields').disabled = shared.checked;
+            const available = defaultForMovies();
+            shared.disabled = !available && !shared.checked;
+            act('inherited').hidden = available && !shared.checked;
+            act('inherited').textContent = available ?
+                'Uses the saved default. Uncheck to edit this movie independently.' :
+                shared.checked ? 'This movie is silent. Uncheck the box to write its own prompt.' :
+                'The default is off or limited to episodes. Enter a message below for this movie.';
+            act('preview').disabled = shared.checked && !available;
+            act('zone').textContent = 'Local time (' + zone + '). Leave blank to keep showing this prompt.';
+            if (expiry.value && new Date(expiry.value).getTime() <= Date.now())
+                act('zone').textContent = 'This date has passed. Saving will disable the prompt until you change or clear it.';
+            act('state').textContent = editor.dirty ? 'Unsaved changes for this movie only.' :
+                !editor.movie.selected ? 'New draft. Playback is unchanged until you save.' :
+                movieStatus(editor.movie) + (!editor.movie.prompt && defaultForMovies() ? ' · Save to give this movie its own copy.' : '');
+            tab.textContent = name + (editor.dirty ? ' *' : '');
+        }
+        function changed() {
+            editor.dirty = true;
+            out.textContent = '';
+            expiry.setCustomValidity('');
+            update();
+        }
+        form.addEventListener('input',changed);
+        form.addEventListener('change',changed);
+        act('credits').onclick = () => {
+            words.refs.Heading.value = 'After the credits';
+            words.refs.Message.value = 'Don’t forget there’s a scene after the credits!';
+            words.refs.Heading.setCustomValidity('');
+            words.refs.Message.setCustomValidity('');
+            changed();
+        };
+        for (const b of form.querySelectorAll('[data-days]')) b.onclick = () => {
+            const days = Number(b.dataset.days);
+            const date = new Date();
+            date.setDate(date.getDate()+days);
+            expiry.value = days ? dateInput(date.getTime()/1000) : '';
+            changed();
+        };
+        act('close').onclick = () => closeEditor(editor);
+        act('back').onclick = () => activate(moviesTab);
+        editor.update = update;
+        act('preview').onclick = () => preview(shared.checked ? withSuggestions(saved) : words.read(),editor.movie,out);
+        form.onsubmit = async e => {
+            e.preventDefault();
+            if (editor.busy || !same()) return;
+            const values = words.read(!shared.checked);
+            if (!values) return;
+            const expiresAt = expiry.value ? Math.floor(new Date(expiry.value).getTime()/1000) : 0;
+            if (expiry.value && (!Number.isFinite(expiresAt) || expiresAt <= 0 || dateInput(expiresAt) !== expiry.value)) {
+                expiry.setCustomValidity('Choose a valid local date and time.');
+                expiry.reportValidity();
+                return;
+            }
+            const data = {revision:editor.movie.revision, useDefault:shared.checked, enabled:enabled.checked, expiresAt};
+            for (const [key] of fields) data[lower(key)] = values[key];
+            editor.busy = true;
+            panels.disabled = true;
+            out.textContent = 'Saving…';
+            try {
+                const row = await request('/'+mid+'/Prompt',data);
+                if (row.id !== mid || !row.selected) throw new Error('Could not verify the save.');
+                editor.movie = row;
+                editor.dirty = false;
+                update();
+                out.textContent = 'Saved for ' + title(row) + ' only. ' + movieStatus(row) + '.';
+                await refreshList();
+            } catch (error) { out.textContent = error.message; }
+            finally { editor.busy = panels.disabled = false; }
+        };
+        update();
+        return editor;
+    }
+
+    async function edit(mid) {
+        if (!mid || !same()) return;
+        const out = el('listStatus');
+        out.textContent = '';
+        panels.disabled = true;
+        try {
+            let editor = editors.get(mid);
+            if (!editor) {
+                const movie = await request('/'+mid);
+                if (movie.id !== mid || !movie.title) throw new Error('Movie unavailable.');
+                editor = movieEditor(movie);
+            }
+            activate(editor.tab);
+            editor.tab.scrollIntoView({block:'nearest',inline:'nearest'});
+        } catch (error) { out.textContent = error.message; }
+        finally { panels.disabled = false; }
+    }
+    const results = el('results');
+    function updateAdd() {
+        const already = selected.some(x => x.id === results.value) || editors.has(results.value);
+        el('add').textContent = already ? 'Open editor' : 'Add & edit';
+        el('add').disabled = !results.value;
+    }
+    function drawMatches() {
+        const previous = results.value;
+        results.replaceChildren();
+        for (const row of matches) {
+            const added = selected.some(x => x.id === row.id);
+            results.add(new Option(label(row,matches) + (added ? ' · Added' : ''), row.id));
+        }
+        if (!matches.length) results.add(new Option('No matches',''));
+        if (matches.some(x => x.id === previous)) results.value = previous;
+        updateAdd();
+    }
+    function search(delay=220) {
+        clearTimeout(searchTimer);
+        const seq = ++searchSeq;
+        results.replaceChildren(new Option('Searching…',''));
+        el('searchHint').textContent = '';
+        updateAdd();
+        searchTimer = setTimeout(async () => {
+            if (!same()) return;
+            try {
+                const data = await client.getItems(account,{IncludeItemTypes:'Movie',Recursive:true,
+                    SearchTerm:el('query').value.trim(),SortBy:'SortName',SortOrder:'Ascending',Limit:51});
+                if (seq !== searchSeq || !same()) return;
+                matches = data.Items.slice(0,50).map(i => ({id:norm(i.Id),title:i.Name,year:i.ProductionYear}));
+                drawMatches();
+                el('searchHint').textContent = data.Items.length > 50 ? 'Showing 50 results. Type more of the title to narrow the search.' : '';
+            } catch {
+                if (seq === searchSeq) results.replaceChildren(new Option('Search failed. Try again.',''));
+            }
+        },delay);
+    }
+    async function remove(row) {
+        if (!same() || !window.confirm('Remove “'+title(row)+'” from the list and delete its settings and any open draft?')) return;
+        panels.disabled = true;
+        try {
+            await request('/'+row.id,{selected:false,revision:row.revision});
+            if (editors.has(row.id)) closeEditor(editors.get(row.id),true);
+            await refreshList();
+        } catch (error) { el('listStatus').textContent = error.message; }
+        finally { panels.disabled = false; }
+    }
+    async function refreshList() {
+        const seq = ++listSeq;
+        try {
+            const rows = await request();
+            if (seq !== listSeq) return;
+            selected = rows;
+            el('listStatus').textContent = rows.length ? '' : 'No movies added yet. Find a movie above to write your first prompt.';
+            el('count').textContent = '(' + rows.length + ')';
+            const list = el('selected');
+            list.replaceChildren();
+            for (const m of rows) {
+                const row = make('div','psp-row psp-item');
+                row.dataset.movieId = m.id;
+                const info = make('div','psp-grow');
+                info.append(make('strong',null,label(m,rows)), make('span',m.expired || !m.enabled ? 'psp-alert psp-muted':'psp-muted',movieStatus(m)));
+                row.append(info);
+                if (m.title) row.append(btn('Edit', () => edit(m.id)));
+                row.append(btn('Remove', () => remove(m),'psp-danger'));
+                list.append(row);
+            }
+            if (results.value || matches.length && !searchTimer) drawMatches();
+        } catch (error) { if (seq === listSeq) el('listStatus').textContent = error.message; }
+    }
+    el('query').oninput = () => search();
+    el('query').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); search(0); } };
+    results.onchange = updateAdd;
+    el('add').onclick = () => edit(results.value);
+    el('reload').onclick = () => { refreshList(); search(0); };
+    async function load() {
+        if (loading) return;
+        if (same() && saved) { refreshList(); search(0); return; }
+        loading = panels.disabled = el('Enabled').disabled = true;
+        const epoch = ++session;
+        for (const editor of editors.values()) closeEditor(editor,true);
+        saved = null;
+        el('status').textContent = 'Loading settings…';
+        try {
+            client = window.ApiClient;
+            account = client.getCurrentUserId();
+            token = client.accessToken();
+            const config = await client.getPluginConfiguration(id);
+            if (!same() || epoch !== session) throw new Error();
+            saved = config;
+            saved.DefaultEnabled = config.DefaultEnabled ?? !!config.Message?.trim();
+            el('Enabled').disabled = false;
+            el('DefaultEnabled').checked = saved.DefaultEnabled && !!saved.Message?.trim();
+            el('Enabled').checked = saved.Enabled;
+            el('Scope').value = saved.Scope;
+            defaultWords.fill(saved);
+            defaultControls();
+            summary();
+            el('status').textContent = '';
+            panels.disabled = false;
+            el('query').value = '';
+            search(0);
+            activate(moviesTab);
+        } catch { el('status').textContent = 'Could not load settings. Reopen the page as an administrator.'; }
+        finally { loading = false; }
+    }
+    page.addEventListener('pageshow',load);
+    page.addEventListener('pagehide',() => { ++searchSeq; ++listSeq; clearTimeout(searchTimer); });
+    load();
+  })();
+  </script>
+</div>
+</body>
+</html>
